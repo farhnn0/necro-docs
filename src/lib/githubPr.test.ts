@@ -69,6 +69,13 @@ describe('createPullRequest', () => {
     expect(calls).toHaveLength(1);
   });
 
+  it('does not trust permissions.push for a GitHub App installation token', async () => {
+    const routes = happy();
+    routes[0] = ['GET', /\/repos\/o\/r$/, 200, { default_branch: 'main', permissions: { push: false } }];
+    const { fetchImpl } = mockGithub(routes);
+    await expect(createPullRequest({ ...params, token: 'ghs_x' }, fetchImpl)).resolves.toMatchObject({ prNumber: 7 });
+  });
+
   it('maps a rejected token and deletes the branch when the commit fails', async () => {
     await expect(createPullRequest(params, mockGithub([['GET', /\/repos\/o\/r$/, 401, { message: 'Bad credentials' }]]).fetchImpl)).rejects.toMatchObject({ code: 'INVALID_TOKEN' });
     const routes = happy();

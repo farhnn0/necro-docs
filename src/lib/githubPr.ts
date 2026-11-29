@@ -121,7 +121,8 @@ export async function createPullRequest(params: PrParams, fetchImpl: Fetch = fet
   // 1. Repository + default branch. `permissions.push` is present for authenticated requests.
   const repoRes = await gh<{ default_branch?: string; permissions?: { push?: boolean } }>(repoPath);
   if (!repoRes.ok) fail(repoRes.status, repoRes.data);
-  if (repoRes.data.permissions?.push === false) throw new PrError('NO_PUSH_ACCESS', 'This token cannot push to the repository.', 403);
+  // GitHub reports every role as false for App installation tokens (ghs_), whatever the App may write; the branch call decides for those.
+  if (repoRes.data.permissions?.push === false && !params.token.startsWith('ghs_')) throw new PrError('NO_PUSH_ACCESS', 'This token cannot push to the repository.', 403);
   const base = repoRes.data.default_branch;
   if (!base) throw new PrError('GITHUB_ERROR', 'Could not read the default branch.', 502);
 
