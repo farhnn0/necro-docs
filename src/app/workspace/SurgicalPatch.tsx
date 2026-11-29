@@ -15,7 +15,9 @@ import {
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { diffHunks, diffLines, unifiedDiff } from '@/lib/diff';
+import { structuralTargets } from '@/lib/refactorPlan';
 import { isPatchable, type RepoFinding } from '@/lib/types';
+import { RefactorPlan } from './RefactorPlan';
 
 export type CachedPatch = {
   summary: string;
@@ -99,6 +101,8 @@ export function SurgicalPatch({
   const added = hunks.reduce((sum, hunk) => sum + hunk.lines.filter((line) => line.kind === 'add').length, 0);
   const removed = hunks.reduce((sum, hunk) => sum + hunk.lines.filter((line) => line.kind === 'del').length, 0);
   const nothingFixable = findings !== undefined && !findings.some(isPatchable);
+  // Structural findings get a refactor plan instead of a dead end; the server rescans before planning.
+  const hasStructural = findings !== undefined && structuralTargets(findings).length > 0;
 
   const patchFileName = `${cliBranch.replace('necro/', 'necro-')}.patch`;
   // One command set that runs unchanged in Bash, zsh, PowerShell and CMD: no heredoc, no single quotes.
@@ -210,7 +214,7 @@ export function SurgicalPatch({
         {state.status === 'ready' && hunks.length > 0
           ? 'Synthesized AI patch is loaded and ready. Stored in session cache (0 extra tokens).'
           : nothingFixable
-            ? 'Nothing here can be fixed by a local edit. Size, nesting, duplication and debt findings need a planned refactor, so no automatic patch is offered.'
+            ? 'Nothing here can be fixed by a local edit. Size, nesting, duplication and debt findings need a planned refactor, so no automatic patch is offered. Use the refactor plan below.'
             : 'Fixes the findings a local edit can resolve (swallowed errors, unsafe HTML, eval, type suppressions, hard-coded secrets), then re-scans the result before showing it.'}
       </p>
 
@@ -410,6 +414,7 @@ export function SurgicalPatch({
           </Dialog>
         </>
       )}
+      {hasStructural && <RefactorPlan key={path} path={path} code={code} importedBy={importedBy} dependencies={dependencies} />}
     </section>
   );
 }
