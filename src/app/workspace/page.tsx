@@ -210,7 +210,7 @@ const DraggableGraphNode = memo(function DraggableGraphNode({
         event.stopPropagation();
         onSelectNode(node.id);
       }}
-      className={`absolute flex h-[132px] w-[226px] select-none cursor-grab active:cursor-grabbing flex-col justify-between rounded-2xl border ${
+      className={`absolute flex h-[132px] w-[226px] select-none cursor-canvas-grab flex-col justify-between rounded-2xl border ${
         hasPatch && !selected && !isSpotlight ? 'border-emerald/40' : 'border-hairline'
       } bg-white p-3 shadow-sm transition-shadow hover:shadow-md ${
         isDragging ? 'z-50 shadow-xl ring-2 ring-skyAccent opacity-95' : ''
@@ -484,7 +484,7 @@ function GraphViewport({
         data-camera-x={camera.x}
         data-camera-y={camera.y}
         data-camera-scale={camera.scale}
-        className="paper-grid relative h-full min-h-0 w-full flex-1 select-none touch-none cursor-grab overflow-hidden active:cursor-grabbing"
+        className="paper-grid cursor-canvas-grab relative h-full min-h-0 w-full flex-1 select-none touch-none overflow-hidden"
       >
         {specimen ? (
           <div className="absolute left-1/2 top-1/2 h-[1600px] w-[1200px] motion-reduce:transition-none" style={{ willChange: 'transform', transform: `translate(-50%, -50%) translate3d(${camera.x}px, ${camera.y}px, 0) scale(${camera.scale}) translate(${offset.x}px, ${offset.y}px)` }}>
@@ -770,9 +770,9 @@ function DetailPanel({
           <div className="font-mono text-xs font-semibold text-ink truncate">{importedBy.length}</div>
         </div>
         <div className="px-1">
-          <div className="font-mono text-[9px] text-muted">BRANCH</div>
-          <div className="font-mono text-xs font-semibold text-ink truncate" title={node.kind === 'preset' ? node.lastModified : 'Active'}>
-            {node.kind === 'preset' ? node.lastModified : 'Active'}
+          <div className="font-mono text-[9px] text-muted">{node.kind === 'preset' ? 'UPDATED' : 'BRANCH'}</div>
+          <div className="font-mono text-xs font-semibold text-ink truncate" title={node.kind === 'preset' ? node.lastModified : specimen?.kind === 'ingested' ? specimen.defaultBranch : 'Active'}>
+            {node.kind === 'preset' ? node.lastModified : specimen?.kind === 'ingested' ? specimen.defaultBranch : 'Active'}
           </div>
         </div>
       </div>
@@ -1141,7 +1141,12 @@ function WorkspaceContent() {
   const animateCamera = (next: { x: number; y: number; scale: number }) => setCamera(next);
 
   const briefNodes = [...(specimen?.nodes ?? [])].sort((a, b) => b.rotScore - a.rotScore).slice(0, 3);
-  const briefText = specimen ? `${specimen.title} has ${specimen.nodes.length} analyzed files with an overall rot score of ${specimen.kind === 'ingested' ? specimen.overallRot : specimen.summary}. The top priorities are ${briefNodes.map((node) => node.name).join(', ')}.` : '';
+  const briefRotLabel = specimen?.kind === 'ingested'
+    ? `${specimen.overallRot} out of 100`
+    : specimen
+      ? specimen.summary.replace(/\s*infected\s*$/i, '')
+      : '';
+  const briefText = specimen ? `${specimen.title} has ${specimen.nodes.length} analyzed files with an overall rot score of ${briefRotLabel}. The top priorities are ${briefNodes.map((node) => node.name).join(', ')}.` : '';
   const speakBrief = async () => {
     window.speechSynthesis?.cancel();
     briefAudioRef.current?.pause();
@@ -1221,50 +1226,57 @@ function WorkspaceContent() {
               )}
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => setBriefOpen(true)}
-            className="flex items-center gap-1.5 rounded-xl border border-hairline bg-white px-3 py-1.5 text-xs font-medium text-ink shadow-2xs transition hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-skyAccent"
-            aria-label="Open repository brief"
-          >
-            <FileText size={13} className="text-muted" />
-            <span>Repo Brief</span>
-          </button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                className="flex items-center gap-1.5 rounded-xl border border-hairline bg-white px-3 py-1.5 text-xs font-medium text-ink shadow-2xs transition hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-skyAccent"
-              >
-                <Download size={13} className="text-muted" />
-                <span>Export</span>
-                <ChevronDown size={12} className="text-muted" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-52 rounded-xl p-1 shadow-lg border-hairline bg-white">
-              <DropdownMenuItem onClick={() => exportReport('pdf')} className="cursor-pointer gap-2 rounded-lg px-2.5 py-2 text-xs text-ink hover:bg-surface">
-                <FileDown size={14} className="text-muted" />
-                <div className="flex flex-col">
-                  <span className="font-medium">PDF Report</span>
-                  <span className="text-[10px] text-muted">Printable autopsy (.pdf)</span>
-                </div>
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => exportReport('md')} className="cursor-pointer gap-2 rounded-lg px-2.5 py-2 text-xs text-ink hover:bg-surface">
-                <FileText size={14} className="text-muted" />
-                <div className="flex flex-col">
-                  <span className="font-medium">Markdown Report</span>
-                  <span className="text-[10px] text-muted">Executive autopsy (.md)</span>
-                </div>
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => exportReport('json')} className="cursor-pointer gap-2 rounded-lg px-2.5 py-2 text-xs text-ink hover:bg-surface">
-                <Code size={14} className="text-muted" />
-                <div className="flex flex-col">
-                  <span className="font-medium">JSON Graph Data</span>
-                  <span className="text-[10px] text-muted">Machine-readable report (.json)</span>
-                </div>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          {specimen && (
+            <button
+              type="button"
+              onClick={() => setBriefOpen(true)}
+              className="flex items-center gap-1.5 rounded-xl border border-hairline bg-white px-2.5 py-1.5 text-xs font-medium text-ink shadow-2xs transition hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-skyAccent sm:px-3"
+              aria-label="Open repository brief"
+              title="Open repository brief"
+            >
+              <FileText size={13} className="text-muted" />
+              <span className="hidden sm:inline">Repo Brief</span>
+            </button>
+          )}
+          {specimen && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="Export report"
+                  title="Export report"
+                  className="flex items-center gap-1.5 rounded-xl border border-hairline bg-white px-2.5 py-1.5 text-xs font-medium text-ink shadow-2xs transition hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-skyAccent sm:px-3"
+                >
+                  <Download size={13} className="text-muted" />
+                  <span className="hidden sm:inline">Export</span>
+                  <ChevronDown size={12} className="text-muted" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-52 rounded-xl p-1 shadow-lg border-hairline bg-white">
+                <DropdownMenuItem onClick={() => exportReport('pdf')} className="cursor-pointer gap-2 rounded-lg px-2.5 py-2 text-xs text-ink hover:bg-surface">
+                  <FileDown size={14} className="text-muted" />
+                  <div className="flex flex-col">
+                    <span className="font-medium">PDF Report</span>
+                    <span className="text-[10px] text-muted">Printable autopsy (.pdf)</span>
+                  </div>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => exportReport('md')} className="cursor-pointer gap-2 rounded-lg px-2.5 py-2 text-xs text-ink hover:bg-surface">
+                  <FileText size={14} className="text-muted" />
+                  <div className="flex flex-col">
+                    <span className="font-medium">Markdown Report</span>
+                    <span className="text-[10px] text-muted">Executive autopsy (.md)</span>
+                  </div>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => exportReport('json')} className="cursor-pointer gap-2 rounded-lg px-2.5 py-2 text-xs text-ink hover:bg-surface">
+                  <Code size={14} className="text-muted" />
+                  <div className="flex flex-col">
+                    <span className="font-medium">JSON Graph Data</span>
+                    <span className="text-[10px] text-muted">Machine-readable report (.json)</span>
+                  </div>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
       </header>
 
@@ -1348,7 +1360,48 @@ function WorkspaceContent() {
           </button>
         </div>
       </div>}
-      {briefOpen && specimen && <div role="dialog" aria-modal="true" aria-labelledby="repo-brief-title" className="fixed inset-0 z-50 flex items-center justify-center bg-ink/20 p-6" onClick={() => setBriefOpen(false)}><div className="w-full max-w-lg rounded-2xl border border-hairline bg-white p-5 shadow-xl" onClick={(event) => event.stopPropagation()}><div className="flex items-center justify-between"><div><p className="font-mono text-[10px] text-muted">EXECUTIVE REPO BRIEFING</p><h2 id="repo-brief-title" className="mt-1 font-display text-lg font-medium">{specimen.title}</h2></div><button type="button" onClick={() => setBriefOpen(false)} className="rounded-full border border-hairline px-2.5 py-1 text-xs text-muted">Close</button></div><p className="mt-4 text-sm leading-relaxed text-muted">{briefText}</p><h3 className="mt-5 font-display text-[13px] font-medium">Top refactoring priorities</h3><ol className="mt-2 space-y-2">{briefNodes.map((node, index) => <li key={node.id} className="flex items-center justify-between rounded-lg bg-surface px-3 py-2 text-xs"><span><b className="mr-2 font-mono text-muted">0{index + 1}</b>{node.name}</span><span className="font-mono text-crimson">{node.rotScore} rot</span></li>)}</ol><button type="button" onClick={speakBrief} className="mt-5 flex items-center gap-2 rounded-xl bg-ink px-3 py-2 text-xs font-medium text-white"><Volume2 size={14} />Listen to 15s Brief</button></div></div>}
+      {briefOpen && specimen && (
+        <div role="dialog" aria-modal="true" aria-labelledby="repo-brief-title" className="fixed inset-0 z-50 flex items-center justify-center bg-ink/25 p-4 backdrop-blur-[2px] sm:p-6" onClick={() => setBriefOpen(false)}>
+          <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-hairline bg-white shadow-2xl" onClick={(event) => event.stopPropagation()}>
+            <div className="flex items-start justify-between gap-4 border-b border-hairline px-5 py-4">
+              <div className="min-w-0">
+                <p className="font-mono text-[10px] font-medium tracking-wider text-muted">EXECUTIVE REPO BRIEFING</p>
+                <h2 id="repo-brief-title" className="mt-1 truncate font-display text-lg font-medium text-ink">{specimen.title}</h2>
+              </div>
+              <button type="button" onClick={() => setBriefOpen(false)} aria-label="Close briefing" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-hairline text-muted transition hover:bg-surface hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-skyAccent"><X size={15} /></button>
+            </div>
+            <div className="px-5 py-4">
+              <p className="text-sm leading-relaxed text-muted">{briefText}</p>
+              <h3 className="mt-5 font-display text-xs font-semibold text-ink">Top refactoring priorities</h3>
+              <ol className="mt-2 space-y-2">
+                {briefNodes.map((node, index) => {
+                  const scoreMeta = rotScoreMeta(node.rotScore);
+                  return (
+                    <li key={node.id}>
+                      <button
+                        type="button"
+                        onClick={() => { setBriefOpen(false); focusComparedFile(node.path); }}
+                        className="flex w-full items-center justify-between gap-3 rounded-xl border border-hairline bg-surface/60 px-3 py-2.5 text-left text-xs transition hover:border-ink/25 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-skyAccent"
+                      >
+                        <span className="truncate font-medium text-ink"><b className="mr-2 font-mono text-muted">0{index + 1}</b>{node.name}</span>
+                        <span className={`shrink-0 font-mono text-xs font-semibold ${scoreMeta.textClass}`}>{node.rotScore} / 100</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline bg-surface/50 px-5 py-3">
+              <button type="button" onClick={speakBrief} className="inline-flex items-center gap-2 rounded-xl bg-ink px-3.5 py-2 text-xs font-medium text-white transition hover:bg-ink/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-skyAccent">
+                <Volume2 size={14} />Listen to 15s Brief
+              </button>
+              <button type="button" onClick={() => { setBriefOpen(false); exportReport('pdf'); }} className="inline-flex items-center gap-1.5 rounded-xl border border-hairline bg-white px-3 py-2 text-xs font-medium text-ink transition hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-skyAccent">
+                <FileDown size={13} className="text-muted" />Download full PDF
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {showComparison && currentSnapshot && (
         <AuditComparePanel
           current={currentSnapshot}

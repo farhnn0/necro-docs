@@ -1,26 +1,28 @@
 ---
-inclusion: fileMatch
-fileMatchPattern: 'mcp/**'
+inclusion: always
 ---
 
-# Necro Surgeon: fixing findings with the necro-docs MCP tools
+# Necro Surgeon: fix a repo with the necro-docs MCP tools
 
-Tools: `analyze_repo`, `get_findings`, `scan_code` (auto-approved, read-only) and `synthesize_patch` (proposal only, never auto-approved). The Next app must be running (`npm run dev`).
+## Quick command
 
-## Workflow
+When the user says **"fix owner/repo"** (or "perbaiki owner/repo", or just pastes a GitHub URL and asks to fix or analyze it), run the whole flow below without asking which tool to use. If the user gave no repo, ask once: "Repo mana? (owner/repo)".
 
-1. `analyze_repo { repoUrl }`: pick files from the top-10 list, preferring a high `patchableCount`.
-2. `get_findings { repoUrl, path }`: read findings, the `patchable` flag, and `importedBy` / `imports` to judge impact.
-3. `synthesize_patch { repoUrl, path }` (for a GitHub file) or `{ path, code }` (for local or unpushed code). Show the user `summary`, `verification`, `fixed`, `remaining`, and the diff of `patchedCode`.
-4. Wait for the user to approve. Apply the change only after approval.
-5. `scan_code` on the applied file to confirm the finding is gone and nothing new appeared.
-6. Run the related Vitest file(s), for example `npx vitest --run <file>.test.ts`.
+1. Check the Next app is up (`http://localhost:3000`). If a tool fails to connect, tell the user to run `npm run dev` and stop.
+2. `analyze_repo`, then pick the file with the highest `patchableCount` (if all are 0, say nothing is auto-fixable and list the top files with a refactor plan instead).
+3. `get_findings` for that file. Show a short list: line, kind, "auto-fixable" or "manual refactor", plus who imports the file.
+4. `synthesize_patch { repoUrl, path }`. Show `summary`, a diff of `patchedCode`, and `verification.status`. End with: "Terapkan perubahan ini? (ya/tidak)".
+5. Only after the user says yes: apply the change, `scan_code` the file to confirm the finding is gone, then run the related `npx vitest --run <file>.test.ts` if one exists.
+6. Report in 2 to 3 lines: fixed, remaining, tests.
+
+Tools: `analyze_repo`, `get_findings`, `scan_code` (auto-approved, read-only); `synthesize_patch` (proposal only, never auto-approved).
 
 ## Rules
 
 - Patch only findings with `patchable: true` (secret, eval, empty-catch, default-catch, unsafe-html, ts-ignore, any).
 - Structural findings (long-function, duplicate, nesting, branch, coupling): explain the cause and propose a plan. Do not refactor unless the user asks.
 - Never change exported names, signatures, or module paths; callers in `importedBy` rely on them.
-- `verification.aiOutputUnverified: true` means the change is not confirmed by the rescan; say so.
-- A `patchedCode` from `synthesize_patch` is a proposal. Never write it without user approval.
+- `verification.aiOutputUnverified: true` means the rescan did not confirm the change; say so.
+- A `patchedCode` is a proposal. Never write it without the user's yes.
 - Never log or commit tokens (`GITHUB_TOKEN`, AI keys).
+- For local or unpushed code use `scan_code` and `synthesize_patch { path, code }`.

@@ -6,10 +6,14 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 2. Create `.env.local`. `GITHUB_TOKEN` is strongly recommended (without it GitHub rate limits are low). An AI key is optional: without one, `synthesize_patch` falls back to static fixes.
 3. Start the app: `npm run dev` (the MCP server calls `http://localhost:3000`; override with `NECRO_API_URL`).
 4. In Kiro, enable the `necro-docs` server from `.kiro/settings/mcp.json` (MCP Servers panel). `synthesize_patch` is never auto-approved; you review every patch.
-5. Try these prompts:
-   - "Analyze github.com/owner/repo with necro-docs and list the worst files."
-   - "Show findings for src/lib/foo.ts in owner/repo and tell me which are auto-fixable."
-   - "Synthesize a patch for src/lib/foo.ts in owner/repo, show me the diff, and apply it only after I approve."
+5. In Kiro chat, type one line: **`fix owner/repo`** (or `perbaiki owner/repo`).
+
+Kiro analyzes the repo, picks the most fixable file, shows its findings and a diff, and asks "Terapkan? (ya/tidak)". Nothing is written until you say yes. After applying, Kiro rescans the file and runs its tests.
+
+More prompts if you want control:
+- "Analyze github.com/owner/repo with necro-docs and list the worst files."
+- "Show findings for src/lib/foo.ts in owner/repo and which are auto-fixable."
+- "Synthesize a patch for src/lib/foo.ts in owner/repo, show the diff, apply only after I approve."
 
 The workflow rules live in `.kiro/steering/necro-surgeon.md`.
 

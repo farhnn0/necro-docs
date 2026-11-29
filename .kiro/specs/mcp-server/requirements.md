@@ -218,7 +218,7 @@ The server uses `NECRO_API_URL` as the Next application base URL, defaulting to 
 
 #### Acceptance Criteria
 
-1. THE project SHALL provide `.kiro/steering/necro-surgeon.md` describing the workflow analyze_repo, get_findings, synthesize_patch, user approval, apply, scan_code to confirm the finding is gone, and run the related Vitest tests.
+1. THE project SHALL provide `.kiro/steering/necro-surgeon.md`, always included, with a one-line quick command ("fix owner/repo") that runs the whole workflow, describing the workflow analyze_repo, get_findings, synthesize_patch, user approval, apply, scan_code to confirm the finding is gone, and run the related Vitest tests.
 2. THE steering file SHALL state that only patchable findings are patched, that structural findings (long-function, duplicate, nesting, branch, coupling) are explained with a proposed plan and not refactored unless the user asks, and that exported names are never changed.
 3. THE project SHALL provide one Kiro agent hook that, on save of `src/**/*.{ts,tsx}`, calls scan_code on the saved file and reports only new patchable findings in one short message.
 4. THE README SHALL contain a short section "Use Necro-Docs from Kiro (MCP)" covering `npm ci`, `.env.local` (GITHUB_TOKEN recommended, AI key optional because synthesize_patch falls back to static fixes), `npm run dev`, enabling MCP, and three example prompts.

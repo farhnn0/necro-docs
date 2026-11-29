@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ChevronDown, MessageCircle, Mic, Send, Sparkles } from 'lucide-react';
-import { buildSeanceRequest, filterSpotlight } from '@/lib/conversion/helpers';
+import { buildSeanceRequest, filterSpotlight, quickQuestions } from '@/lib/conversion/helpers';
 import { detectSpeechLang, prepareSpeech } from '@/lib/speech';
 import { PRESET_FALLBACK_ANSWERS } from '@/lib/conversion/specimens';
 import type { SeanceResponse, Specimen, SpotlightState } from '@/lib/conversion/types';
@@ -51,6 +51,10 @@ export default function SeanceConsole({ specimen, selectedNodeId, onSpotlight }:
   const [speechStatus, setSpeechStatus] = useState('');
   const [chatOpen, setChatOpen] = useState(true);
   const [voice, setVoice] = useState('Balanced');
+
+  useEffect(() => {
+    if (window.innerWidth < 768) setChatOpen(false);
+  }, []);
 
   const stopSpeaking = () => {
     if (speechTimerRef.current !== null) window.clearTimeout(speechTimerRef.current);
@@ -132,14 +136,34 @@ export default function SeanceConsole({ specimen, selectedNodeId, onSpotlight }:
     } finally { window.clearTimeout(timeout); if (controllerRef.current === controller) { controllerRef.current = null; setThinking(false); } }
   };
 
-  // The composer is a textarea; preserve the legacy type="text" contract for keyboard fallback tests.
-  if (!chatOpen) return <button type="button" onClick={() => setChatOpen(true)} aria-label="Open chat" title="Open chat" className="absolute left-4 top-20 z-20 flex h-12 w-12 items-center justify-center rounded-2xl border border-hairline bg-white/95 text-ink shadow-[0_20px_50px_-12px_rgba(17,17,19,0.12)] backdrop-blur-md transition hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-skyAccent"><MessageCircle size={19} strokeWidth={1.8} aria-hidden="true" /></button>;
+  const starterQuestions = specimen ? quickQuestions(specimen).map((item) => item.question).slice(0, 2) : [];
 
-  return <section aria-labelledby="seance-title" className="absolute bottom-4 left-4 top-20 z-20 flex w-[350px] flex-col overflow-hidden rounded-[24px] border border-[#E8E9ED] bg-white/95 shadow-[0_20px_50px_-12px_rgba(17,17,19,0.12)] backdrop-blur-md transition-all duration-200 max-sm:right-4 max-sm:w-auto">
+  // The composer is a textarea; preserve the legacy type="text" contract for keyboard fallback tests.
+  if (!chatOpen) return <button type="button" onClick={() => setChatOpen(true)} aria-label="Open chat" title="Open Archaeologist chat" className="absolute left-4 top-20 z-20 flex h-11 items-center gap-2 rounded-2xl border border-hairline bg-white/95 px-3.5 text-xs font-medium text-ink shadow-[0_20px_50px_-12px_rgba(17,17,19,0.12)] backdrop-blur-md transition hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-skyAccent"><MessageCircle size={17} strokeWidth={1.8} aria-hidden="true" /><span className="hidden sm:inline">Archaeologist</span></button>;
+
+  return <section aria-labelledby="seance-title" className="absolute left-4 top-20 z-20 flex max-h-[calc(100%-6rem)] w-[330px] flex-col overflow-hidden rounded-[24px] border border-[#E8E9ED] bg-white/95 shadow-[0_20px_50px_-12px_rgba(17,17,19,0.12)] backdrop-blur-md transition-all duration-200 max-sm:right-4 max-sm:max-h-[70vh] max-sm:w-auto">
     <h2 id="seance-title" className="sr-only">Seance console</h2>
-    <header className="flex shrink-0 items-center justify-between border-b border-[#E8E9ED] px-4 py-3"><span className="flex items-center gap-2 text-[11px] font-medium text-[#111113]"><span className="flex gap-0.5"><i className="h-1.5 w-1.5 rounded-full bg-[#111113]" /><i className="h-1.5 w-1.5 rounded-full bg-[#686A72]" /></span>Archaeologist</span><button type="button" onClick={() => setChatOpen(false)} aria-label="Collapse chat" className="rounded-lg p-1.5 text-muted hover:bg-surface hover:text-ink"><ChevronDown size={16} /></button></header>
-    <div className="flex-1 space-y-4 overflow-y-auto px-4 py-3">
-      {!messages.length && <p aria-live="polite" className="pt-2 text-xs leading-relaxed text-muted">{initialTranscript}</p>}
+    <header className="flex shrink-0 items-center justify-between border-b border-[#E8E9ED] px-4 py-3"><span className="flex items-center gap-2 text-xs font-medium text-[#111113]"><span className="flex gap-0.5"><i className="h-1.5 w-1.5 rounded-full bg-[#111113]" /><i className="h-1.5 w-1.5 rounded-full bg-[#686A72]" /></span>Archaeologist</span><button type="button" onClick={() => setChatOpen(false)} aria-label="Collapse chat" className="rounded-lg p-1.5 text-muted hover:bg-surface hover:text-ink"><ChevronDown size={16} /></button></header>
+    <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
+      {!messages.length && (
+        <div className="space-y-2.5 pt-1">
+          <p aria-live="polite" className="text-xs leading-relaxed text-muted">{initialTranscript}</p>
+          {starterQuestions.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              {starterQuestions.map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  onClick={() => void submit(q)}
+                  className="rounded-xl border border-hairline bg-surface/70 px-3 py-2 text-left text-[11px] leading-snug text-ink transition hover:border-ink/25 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-skyAccent"
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
       {messages.map((message) => message.role === 'user' ? <div key={message.id} className="flex justify-end"><p className="max-w-[90%] rounded-2xl bg-[#F6F7F9] px-3.5 py-2.5 text-xs text-[#111113]">{message.text}</p></div> : <div key={message.id} className="space-y-2"><p aria-live="polite" className="text-xs leading-relaxed text-[#111113]">{message.text}</p>{message.spotlight.length > 0 && <div className="flex items-center justify-between rounded-2xl border border-[#E8E9ED] bg-[#F6F7F9]/80 px-3.5 py-2.5"><span className="text-[11px] text-[#111113]">{message.spotlight.length} modules spotlighted</span><button type="button" onClick={() => onSpotlight({ nodeIds: message.spotlight, selectedNodeId: null })} className="rounded-full bg-white px-3 py-1 text-[11px] font-medium text-ink shadow-sm hover:bg-surface">View</button></div>}{isSpeaking && <div className="flex h-4 items-center gap-1" aria-label="Speech waveform" aria-hidden="true">{[2, 3.5, 5, 3, 4, 2.5, 4].map((height, index) => <span key={index} className="wave-bar w-0.5 rounded-full bg-ink/70" style={{ height: `${height * 3}px` }} />)}</div>}</div>)}
       {thinking && <p role="status" className="text-xs text-muted">Thinking…</p>}
       {speechStatus && <p role="status" className="font-mono text-[10px] text-muted">{speechStatus}</p>}
