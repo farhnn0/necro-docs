@@ -200,7 +200,8 @@ export function openInstallations(cookie: string | undefined, now = Date.now()):
     if (expected.length !== given.length || !crypto.timingSafeEqual(expected, given)) return [];
     const data = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as { installations?: VerifiedInstallation[]; exp?: number };
     return typeof data.exp === 'number' && data.exp > now && Array.isArray(data.installations) ? data.installations : [];
-  } catch {
+  } catch (e) {
+    console.error('Failed to parse installations cookie:', e);
     return [];
   }
 }
