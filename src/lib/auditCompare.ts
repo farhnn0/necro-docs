@@ -142,7 +142,8 @@ export function readAuditHistory(raw: string | null): AuditSnapshot[] {
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
     return parsed.filter(isAuditSnapshot);
-  } catch {
+  } catch (e) {
+    console.error('Failed to parse audit history:', e);
     return [];
   }
 }
